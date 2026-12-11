@@ -202,22 +202,12 @@ function activarEstado(estado) {
 }
 
 /* ===================== PAUSAR / REACTIVAR NEGOCIOS ===================== */
-let verPausados = false;
 const iconoPausa = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>';
 const iconoReactivar = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg>';
-const iconoActivo = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
-const selectorNegocios = document.createElement("div");
-selectorNegocios.className = "business-view-switch";
-selectorNegocios.setAttribute("role", "group");
-selectorNegocios.setAttribute("aria-label", "Mostrar negocios");
-selectorNegocios.innerHTML = '<button type="button" data-view="active" aria-pressed="true">' + iconoActivo + '<span>Activos</span><span class="business-view-count">0</span></button><button type="button" data-view="paused" aria-pressed="false">' + iconoPausa + '<span>Pausados</span><span class="business-view-count">0</span></button>';
-const controlActivos = selectorNegocios.querySelector('[data-view="active"]');
-const controlPausados = selectorNegocios.querySelector('[data-view="paused"]');
-document.getElementById("search-business").insertAdjacentElement("afterend", selectorNegocios);
 const avisoNegocios = document.createElement("div");
 avisoNegocios.className = "business-empty-state";
 avisoNegocios.hidden = true;
-selectorNegocios.insertAdjacentElement("afterend", avisoNegocios);
+document.getElementById("search-business").insertAdjacentElement("afterend", avisoNegocios);
 function esPausado(card) { return card.dataset.pausado === "true"; }
 function configurarPausa(card, pausado) {
   card.dataset.pausado = String(pausado);
@@ -226,7 +216,6 @@ function configurarPausa(card, pausado) {
     boton = document.createElement("button");
     boton.type = "button";
     boton.className = "pause-business-btn";
-
     card.querySelector(".info").appendChild(boton);
     boton.addEventListener("click", () => {
       const anterior = esPausado(card);
@@ -243,11 +232,15 @@ function configurarPausa(card, pausado) {
   }
   boton.innerHTML = (pausado ? iconoReactivar : iconoPausa) + '<span>' + (pausado ? "Reactivar" : "Pausar") + '</span>';
   boton.title = pausado ? "Reactivar negocio" : "Pausar negocio";
-  boton.setAttribute("aria-label", (pausado ? "Reactivar " : "Pausar y ocultar ") + card.querySelector("h4").textContent);
+  boton.setAttribute("aria-label", (pausado ? "Reactivar " : "Pausar ") + card.querySelector("h4").textContent);
   const estado = card.querySelector(".status");
   estado.setAttribute("aria-disabled", String(pausado));
-  estado.style.opacity = pausado ? ".65" : "";
   estado.style.cursor = pausado ? "default" : "";
+  estado.title = pausado ? "Negocio pausado; reactívalo para cambiar el cobro" : "";
+  for (const control of card.querySelectorAll(".edit-btn, .delete-btn, .business-drag-handle")) {
+    control.disabled = pausado;
+    control.setAttribute("aria-disabled", String(pausado));
+  }
   card.classList.toggle("business-is-paused", pausado);
 }
 function aplicarFiltrosNegocios() {
@@ -257,25 +250,13 @@ function aplicarFiltrosNegocios() {
   for (const card of cards) {
     const coincide = card.querySelector("h4").textContent.toLowerCase().includes(texto);
     const estado = card.querySelector(".status");
-    card.style.display = (coincide && (verPausados ? esPausado(card) : !esPausado(card) && (filtro === "all" || estado.classList.contains(filtro)))) ? "flex" : "none";
+    const mostrar = coincide && (filtro === "all" || (!esPausado(card) && estado.classList.contains(filtro)));
+    card.style.display = mostrar ? "flex" : "none";
   }
-  const cantidadPausados = cards.filter(esPausado).length;
-  controlActivos.querySelector(".business-view-count").textContent = cards.length - cantidadPausados;
-  controlPausados.querySelector(".business-view-count").textContent = cantidadPausados;
-  controlActivos.setAttribute("aria-pressed", String(!verPausados));
-  controlPausados.setAttribute("aria-pressed", String(verPausados));
-  paymentsSection.classList.toggle("show-paused-businesses", verPausados);
   avisoNegocios.hidden = cards.some(card => card.style.display !== "none");
-  avisoNegocios.textContent = texto ? "No encontramos negocios con ese nombre." : verPausados ? "No tienes negocios pausados. Aquí aparecerán cuando los pauses." : "No hay negocios que mostrar.";
+  avisoNegocios.textContent = texto ? "No encontramos negocios con ese nombre." : "No hay negocios que mostrar.";
 }
-controlActivos.addEventListener("click", () => {
-  verPausados = false;
-  aplicarFiltrosNegocios();
-});
-controlPausados.addEventListener("click", () => {
-  verPausados = true;
-  aplicarFiltrosNegocios();
-});
+
 /* ===================== CAMBIAR ESTADO DE TODOS ===================== */
 function cambiarEstadoDeTodos(nuevoEstado) {
   const accion = nuevoEstado === "Cobrado" ? "cobrado" : "pendiente";
@@ -542,13 +523,17 @@ cancelButton.addEventListener("click", () => {
 document.addEventListener("click", (e) => {
 
   if (e.target.classList.contains("delete-btn")) {
-    e.target.closest(".payment-card").remove();
+    const card = e.target.closest(".payment-card");
+    if (!card || esPausado(card)) return;
+    card.remove();
     guardarEstados();
     actualizarTotales();
   }
 
   if (e.target.classList.contains("edit-btn")) {
-    tarjetaEditando = e.target.closest(".payment-card");
+    const card = e.target.closest(".payment-card");
+    if (!card || esPausado(card)) return;
+    tarjetaEditando = card;
 
     const texto = tarjetaEditando.querySelector("p").textContent;
 
@@ -560,7 +545,6 @@ document.addEventListener("click", (e) => {
   }
 
   if (e.target.matches(".filter-btn[data-filter]")) {
-    verPausados = false;
     document.querySelectorAll(".filter-btn[data-filter]").forEach(btn => btn.classList.remove("active"));
     e.target.classList.add("active");
     aplicarFiltrosNegocios();
@@ -880,7 +864,7 @@ let businessDrag=null;
 function businessDragEnabled(){
  const search=document.getElementById('search-business');
  const active=document.querySelector('.filter-btn[data-filter].active');
- return !verPausados&&(!search||!search.value.trim())&&(!active||active.dataset.filter==='all');
+ return (!search||!search.value.trim())&&(!active||active.dataset.filter==='all');
 }
 function addBusinessDragHandle(card){
  if(card.querySelector('.business-drag-handle'))return;
@@ -892,7 +876,7 @@ function addBusinessDragHandle(card){
 function dragBusinessStart(event){
  const handle=event.target.closest('.business-drag-handle');
  if(!handle||businessDrag||!businessDragEnabled()||event.button!==0)return;
- const row=handle.closest('.payment-card');if(!row)return;
+ const row=handle.closest('.payment-card');if(!row||esPausado(row)||handle.disabled)return;
  event.preventDefault();handle.blur();
  try{handle.setPointerCapture(event.pointerId)}catch(_){}
  if(window.getSelection)window.getSelection().removeAllRanges();
@@ -913,7 +897,7 @@ function dragBusinessMove(e){
 }
 function dragBusinessShift(d){
  const hit=document.elementFromPoint(d.x,d.y)?.closest('.payment-card');
- if(!hit||hit===d.row||hit.parentElement!==paymentsSection)return;
+ if(!hit||hit===d.row||hit.parentElement!==paymentsSection||esPausado(hit))return;
  const rect=hit.getBoundingClientRect(),before=d.y<rect.top+rect.height/2;
  if(before&&d.row.nextElementSibling===hit)return;
  if(!before&&hit.nextElementSibling===d.row)return;
