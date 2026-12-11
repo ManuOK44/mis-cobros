@@ -484,32 +484,29 @@ html[data-estacion-theme="light"] .business-floating-ghost{background:#fff}
 .payment-card{position:relative}
 .payment-card>.business-drag-handle{order:-1;flex-shrink:0;margin-left:-7px;margin-right:-4px}
 
-/* Pausa de negocios: selector segmentado y acciones discretas. */
-.business-view-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 14px;border:1px solid #334155;border-radius:14px;background:#111c2e}
-.business-view-switch button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:40px;padding:7px 8px;border:1px solid transparent;border-radius:10px;background:transparent;color:#94a3b8;font-size:13px;font-weight:600;cursor:pointer;touch-action:manipulation}
-.business-view-switch svg,.pause-business-btn svg{width:16px;height:16px;flex:none}
-.business-view-switch button[aria-pressed="true"]{background:#26364b;color:#f8fafc;border-color:#43536a;box-shadow:0 2px 5px #0002}
-.business-view-switch button[data-view="active"][aria-pressed="true"] svg{color:var(--station-accent,#22c55e)}
-.business-view-switch button[data-view="paused"][aria-pressed="true"] svg{color:#fbbf24}
-.business-view-count{min-width:23px;padding:3px 6px;border-radius:8px;background:#94a3b81f;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
-.pause-business-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:28px;margin-top:7px;padding:4px 9px;border:1px solid #94a3b839;border-radius:8px;background:#94a3b80d;color:#cbd5e1;font-size:11px;font-weight:600;line-height:1.15;cursor:pointer;touch-action:manipulation;white-space:nowrap}
-.pause-business-btn svg{width:13px;height:13px}
-.business-is-paused{outline:1px dashed #94a3b84d;outline-offset:-1px}
-.business-is-paused .business-drag-handle{opacity:.28;cursor:default}
-.business-is-paused .pause-business-btn{background:#22c55e1a;border-color:#22c55e55;color:#86efac}
-.business-view-switch button:focus-visible,.pause-business-btn:focus-visible{outline:2px solid var(--station-accent,#22c55e);outline-offset:2px}
-.business-view-switch button:active,.pause-business-btn:active{transform:scale(.97)}
+
+/* Negocios pausados: misma lista, tarjeta apagada y reactivación visible. */
+.pause-business-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;margin-top:7px;padding:5px 10px;border:1px solid #94a3b839;border-radius:9px;background:#94a3b80d;color:#cbd5e1;font-size:12px;font-weight:600;line-height:1.15;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.pause-business-btn svg{width:14px;height:14px;flex:none}
+.pause-business-btn:focus-visible{outline:2px solid var(--station-accent,#22c55e);outline-offset:2px}
+.pause-business-btn:active{transform:scale(.97)}
+.payment-card.business-is-paused{background:#202329;color:#8c929c;box-shadow:inset 0 0 0 1px #ffffff0d}
+.business-is-paused img{filter:grayscale(1);opacity:.40}
+.business-is-paused .info h4,.business-is-paused .info p{color:#8c929c;opacity:.8}
+.business-is-paused .business-drag-handle,.business-is-paused .edit-btn,.business-is-paused .delete-btn{color:#8c929c;opacity:.25;cursor:default;pointer-events:none}
+.business-is-paused .status{background:#343940;color:#a5abb3;font-size:0;cursor:default;pointer-events:none}
+.business-is-paused .status::after{content:"Pausado";font-size:11px;font-weight:600}
+.business-is-paused .pause-business-btn{background:#173d2a;border-color:#22c55e66;color:#86efac;opacity:1}
 .business-empty-state{text-align:center;font-size:13px;line-height:1.55;color:#94a3b8;padding:24px 18px;border:1px dashed #475569;border-radius:14px;margin:0 0 12px}
 .business-empty-state[hidden]{display:none}
-.show-paused-businesses .bulk-actions{display:none}
 .payment-card .info{min-width:0}
 .payment-card .info h4{overflow-wrap:anywhere}
 .payment-card .actions{flex-shrink:0}
-html[data-estacion-theme="light"] .business-view-switch{background:#e6eee9;border-color:#d4e3d9}
-html[data-estacion-theme="light"] .business-view-switch button{color:#617369}
-html[data-estacion-theme="light"] .business-view-switch button[aria-pressed="true"]{background:#fff;color:#172b22;border-color:#c9d9ce;box-shadow:0 2px 5px #172b2210}
-html[data-estacion-theme="light"] .business-view-switch button[data-view="paused"][aria-pressed="true"] svg{color:#a16207}
 html[data-estacion-theme="light"] .pause-business-btn{background:#f2f6f3;border-color:#d4e3d9;color:#51675b}
-html[data-estacion-theme="light"] .business-is-paused .pause-business-btn{background:#dcfce7;border-color:#bbf7d0;color:#166534}
+html[data-estacion-theme="light"] .payment-card.business-is-paused{background:#e2e4e6;color:#777e87;box-shadow:inset 0 0 0 1px #cbd0d5}
+html[data-estacion-theme="light"] .business-is-paused .info h4,html[data-estacion-theme="light"] .business-is-paused .info p{color:#69717a}
+html[data-estacion-theme="light"] .business-is-paused .edit-btn,html[data-estacion-theme="light"] .business-is-paused .delete-btn{color:#69717a}
+html[data-estacion-theme="light"] .business-is-paused .status{background:#cfd3d8;color:#515963}
+html[data-estacion-theme="light"] .business-is-paused .pause-business-btn{background:#dcfce7;border-color:#86c99e;color:#166534}
 html[data-estacion-theme="light"] .business-empty-state{color:#62786a;border-color:#c9d9ce}
-@media(max-width:390px){.payment-card{gap:8px;padding:10px}.payment-card img{width:42px;height:42px;flex-shrink:0}.payment-card .status{padding:6px 7px;font-size:11px}.payment-card .actions{gap:5px}.business-view-switch button{gap:5px;padding:7px 5px}}
+@media(max-width:390px){.payment-card{gap:8px;padding:10px}.payment-card img{width:42px;height:42px;flex-shrink:0}.payment-card .status{padding:6px 7px;font-size:11px}.payment-card.business-is-paused .status{font-size:0}.payment-card .actions{gap:5px}}
