@@ -152,6 +152,7 @@ function guardarEstados() {
     datos.push({
       nombre: card.querySelector("h4").textContent,
       monto: card.dataset.monto,
+      pausado: card.dataset.pausado === "true",
       dia: card.querySelector("p").textContent.split("•")[0].trim(),
       estado: card.querySelector(".status").textContent,
       imagen: card.querySelector("img").dataset.logoRef || card.querySelector("img").src
@@ -162,7 +163,7 @@ function guardarEstados() {
 }
 
 /* ===================== CREAR TARJETA ===================== */
-function crearTarjeta(nombre, monto, dia, estado, imagen) {
+function crearTarjeta(nombre, monto, dia, estado, imagen, pausado = false) {
   const card = document.createElement("div");
   card.classList.add("payment-card");
   card.dataset.monto = monto;
@@ -184,11 +185,13 @@ function crearTarjeta(nombre, monto, dia, estado, imagen) {
   paymentsSection.appendChild(card);
   mostrarLogo(card.querySelector("img"), imagen);
   activarEstado(card.querySelector(".status"));
+  configurarPausa(card, pausado === true);
 }
 
 /* ===================== ESTADO ===================== */
 function activarEstado(estado) {
   estado.addEventListener("click", () => {
+    if (estado.closest(".payment-card")?.dataset.pausado === "true") return;
     estado.classList.toggle("paid");
     estado.classList.toggle("pending");
     estado.textContent = estado.classList.contains("paid") ? "Cobrado" : "Pendiente";
@@ -198,19 +201,74 @@ function activarEstado(estado) {
   });
 }
 
+/* ===================== PAUSAR / REACTIVAR NEGOCIOS ===================== */
+let verPausados = false;
+const controlPausados = document.createElement("button");
+controlPausados.type = "button";
+controlPausados.className = "filter-btn";
+controlPausados.style.cssText = "display:block;width:100%;min-height:36px;margin:0 0 12px";
+document.getElementById("search-business").insertAdjacentElement("afterend", controlPausados);
+function esPausado(card) { return card.dataset.pausado === "true"; }
+function configurarPausa(card, pausado) {
+  card.dataset.pausado = String(pausado);
+  let boton = card.querySelector(".pause-business-btn");
+  if (!boton) {
+    boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "pause-business-btn";
+    boton.style.cssText = "display:block;background:transparent;border:0;color:inherit;opacity:.85;font:inherit;font-size:12px;text-decoration:underline;padding:5px 0;cursor:pointer;text-align:left";
+    card.querySelector(".info").appendChild(boton);
+    boton.addEventListener("click", () => {
+      const anterior = esPausado(card);
+      configurarPausa(card, !anterior);
+      try { guardarEstados(); }
+      catch (error) {
+        configurarPausa(card, anterior);
+        appMessage.textContent = "No se pudo guardar el cambio de pausa.";
+        return;
+      }
+      actualizarTotales();
+      appMessage.textContent = anterior ? "Negocio reactivado." : "Negocio pausado. Se conserva su historial y se ajusta la estimación mensual.";
+    });
+  }
+  boton.textContent = pausado ? "▶ Reactivar" : "⏸ Pausar";
+  boton.setAttribute("aria-label", (pausado ? "Reactivar " : "Pausar y ocultar ") + card.querySelector("h4").textContent);
+  const estado = card.querySelector(".status");
+  estado.setAttribute("aria-disabled", String(pausado));
+  estado.style.opacity = pausado ? ".65" : "";
+  estado.style.cursor = pausado ? "default" : "";
+}
+function aplicarFiltrosNegocios() {
+  const cards = [...paymentsSection.querySelectorAll(".payment-card")];
+  const filtro = document.querySelector(".filter-btn[data-filter].active")?.dataset.filter || "all";
+  const texto = document.getElementById("search-business").value.trim().toLowerCase();
+  for (const card of cards) {
+    const coincide = card.querySelector("h4").textContent.toLowerCase().includes(texto);
+    const estado = card.querySelector(".status");
+    card.style.display = (coincide && (verPausados ? esPausado(card) : !esPausado(card) && (filtro === "all" || estado.classList.contains(filtro)))) ? "flex" : "none";
+  }
+  controlPausados.textContent = verPausados ? "← Volver a negocios activos" : "Negocios pausados (" + cards.filter(esPausado).length + ")";
+  controlPausados.setAttribute("aria-pressed", String(verPausados));
+  controlPausados.classList.toggle("active", verPausados);
+}
+controlPausados.addEventListener("click", () => {
+  verPausados = !verPausados;
+  aplicarFiltrosNegocios();
+});
 /* ===================== CAMBIAR ESTADO DE TODOS ===================== */
 function cambiarEstadoDeTodos(nuevoEstado) {
   const accion = nuevoEstado === "Cobrado" ? "cobrado" : "pendiente";
-  const cantidad = document.querySelectorAll(".payment-card").length;
+  const activos = [...paymentsSection.querySelectorAll(".payment-card")].filter(card => !esPausado(card));
+  const cantidad = activos.length;
 
   if (cantidad === 0) {
     appMessage.textContent = "No hay negocios para actualizar.";
     return;
   }
 
-  if (!confirm(`¿Marcar los ${cantidad} negocios como ${accion}? Esta acción cambiará el estado de todos.`)) return;
+  if (!confirm(`¿Marcar los ${cantidad} negocios activos como ${accion}? Los pausados conservarán su estado.`)) return;
 
-  document.querySelectorAll(".payment-card").forEach((card) => {
+  activos.forEach((card) => {
     const estado = card.querySelector(".status");
     estado.classList.toggle("paid", nuevoEstado === "Cobrado");
     estado.classList.toggle("pending", nuevoEstado === "Pendiente");
@@ -309,7 +367,7 @@ function actualizarGananciaMensual() {
     });
   }
   if (mesGanancia) {
-    mesGanancia.textContent = "Estimación mensual";
+    mesGanancia.textContent = "Estimación mensual · negocios activos";
   }
 }
 
@@ -321,11 +379,12 @@ function actualizarTotales() {
     const monto = Number(card.dataset.monto);
     const estado = card.querySelector(".status");
 
+    // Conservar dinero ya cobrado, incluso si se pausa el negocio.
+    if (estado.classList.contains("paid")) cobrado += monto;
+    if (esPausado(card)) return;
     negocios++;
     semanal += monto;
-
-    if (estado.classList.contains("paid")) cobrado += monto;
-    else pendiente += monto;
+    if (!estado.classList.contains("paid")) pendiente += monto;
   });
 
   totalNegocios.textContent = negocios;
@@ -333,18 +392,19 @@ function actualizarTotales() {
   totalCobrado.textContent = `$${cobrado}`;
   totalPendiente.textContent = `${pendiente}`;
   actualizarGananciaMensual();
+  aplicarFiltrosNegocios();
 }
 
 /* ===================== CARGAR ===================== */
 function cargarEstados() {
   const guardados = JSON.parse(localStorage.getItem("negocios"));
 
-  if (!guardados) return;
+  if (!guardados) { actualizarTotales(); return; }
 
   document.querySelectorAll(".payment-card").forEach(card => card.remove());
 
   guardados.forEach(item => {
-    crearTarjeta(item.nombre, item.monto, item.dia, item.estado, item.imagen);
+    crearTarjeta(item.nombre, item.monto, item.dia, item.estado, item.imagen, item.pausado);
   });
 
   actualizarTotales();
@@ -418,6 +478,7 @@ saveButton.addEventListener("click", async () => {
       tarjetaEditando.querySelector("p").textContent = `${day} • $${amount}`;
       tarjetaEditando.dataset.monto = amount;
       mostrarLogo(tarjetaEditando.querySelector("img"), referenciaImagen);
+      configurarPausa(tarjetaEditando, esPausado(tarjetaEditando));
     } else {
       crearTarjeta(name, amount, day, "Pendiente", referenciaImagen);
     }
@@ -477,28 +538,15 @@ document.addEventListener("click", (e) => {
     modal.style.display = "flex";
   }
 
-  if (e.target.classList.contains("filter-btn")) {
-    const filtro = e.target.dataset.filter;
-
-    document.querySelectorAll(".filter-btn").forEach(btn => btn.classList.remove("active"));
+  if (e.target.matches(".filter-btn[data-filter]")) {
+    verPausados = false;
+    document.querySelectorAll(".filter-btn[data-filter]").forEach(btn => btn.classList.remove("active"));
     e.target.classList.add("active");
-
-    document.querySelectorAll(".payment-card").forEach((card) => {
-      const estado = card.querySelector(".status");
-      card.style.display = (filtro === "all" || estado.classList.contains(filtro)) ? "flex" : "none";
-    });
+    aplicarFiltrosNegocios();
   }
 });
-
 /* ===================== BUSCADOR ===================== */
-document.getElementById("search-business").addEventListener("input", (e) => {
-  const texto = e.target.value.toLowerCase();
-
-  document.querySelectorAll(".payment-card").forEach((card) => {
-    const nombre = card.querySelector("h4").textContent.toLowerCase();
-    card.style.display = nombre.includes(texto) ? "flex" : "none";
-  });
-});
+document.getElementById("search-business").addEventListener("input", aplicarFiltrosNegocios);
 
 /* ===================== HISTORIAL ===================== */
 const pesosHistorial = n => Number(n || 0).toLocaleString("es-MX", {style:"currency",currency:"MXN"});
@@ -513,7 +561,8 @@ function dibujarHistorialSemanal(historial) {
   actuales.forEach((semana, indice) => {
     const negocios = semana.negocios || [];
     const cobrado = negocios.filter(n => n.estado === "Cobrado");
-    const pendiente = negocios.filter(n => n.estado !== "Cobrado");
+    const pendiente = negocios.filter(n => n.estado !== "Cobrado" && n.pausado !== true);
+    const pausados = negocios.filter(n => n.estado !== "Cobrado" && n.pausado === true);
     const sumar = items => items.reduce((total,n) => total + (Number(String(n.monto ?? 0).replace(/[$,\\s]/g,"")) || 0),0);
     const inicioClave = claveDeSemana(semana);
     let titulo = semana.fecha || "Semana guardada";
@@ -556,7 +605,7 @@ function dibujarHistorialSemanal(historial) {
     }
     contenido.append(totales);
     // Ordenados por estado, sin modificar los registros originales.
-    for(const grupo of [cobrado,pendiente]){
+    for(const grupo of [cobrado,pendiente,pausados]){
       grupo.forEach(negocio=>{
         const fila=document.createElement("div");fila.className="historial-negocio";
         const datos=document.createElement("div");datos.className="historial-negocio-datos";
@@ -566,7 +615,7 @@ function dibujarHistorialSemanal(historial) {
         const estado=document.createElement("span");
         const pagado=negocio.estado==="Cobrado";
         estado.className="historial-estado "+(pagado?"cobrado":"pendiente");
-        estado.textContent=pagado?"✓ Cobrado":"◷ Pendiente";
+        estado.textContent=pagado?(negocio.pausado === true ? "✓ Cobrado · Pausado" : "✓ Cobrado"):(negocio.pausado === true ? "⏸ Pausado" : "◷ Pendiente");
         fila.append(datos,estado);contenido.append(fila);
       });
     }
@@ -590,6 +639,7 @@ document.getElementById("realizar-corte").addEventListener("click", () => {
     const negocios = [...document.querySelectorAll(".payment-card")].map(card => ({
       nombre: card.querySelector("h4").textContent,
       monto: card.dataset.monto,
+      pausado: card.dataset.pausado === "true",
       dia: card.querySelector("p").textContent.split("•")[0].trim(),
       estado: card.querySelector(".status").textContent,
       imagen: card.querySelector("img").dataset.logoRef || card.querySelector("img").src
@@ -808,9 +858,8 @@ importFileInput?.addEventListener("change", async () => {
 let businessDrag=null;
 function businessDragEnabled(){
  const search=document.getElementById('search-business');
- const active=document.querySelector('.filter-btn.active');
- return (!search||!search.value.trim())&&(!active||active.dataset.filter==='all')&&
-  [...paymentsSection.querySelectorAll('.payment-card')].every(el=>el.style.display!=='none');
+ const active=document.querySelector('.filter-btn[data-filter].active');
+ return !verPausados&&(!search||!search.value.trim())&&(!active||active.dataset.filter==='all');
 }
 function addBusinessDragHandle(card){
  if(card.querySelector('.business-drag-handle'))return;
@@ -851,7 +900,7 @@ function dragBusinessShift(d){
  const y=new Map(cards.map(el=>[el,el.getBoundingClientRect().top]));
  paymentsSection.insertBefore(d.row,before?hit:hit.nextSibling);
  for(const el of cards){
-  if(el===d.row)continue;
+  if(el===d.row||el.style.display==="none")continue;
   const dy=y.get(el)-el.getBoundingClientRect().top;
   if(Math.abs(dy)>1){
    el.getAnimations().forEach(anim=>anim.cancel());
@@ -891,4 +940,13 @@ function dragBusinessFinish(e){
  }
 }
 paymentsSection.addEventListener('pointerdown',dragBusinessStart);
-paymentsSection.querySelectorAll('.payment-card').forEach(addBusinessDragHandle);
+paymentsSection.querySelectorAll('.payment-card').forEach(card => {
+  addBusinessDragHandle(card);
+  configurarPausa(card, false);
+  activarEstado(card.querySelector(".status"));
+});
+if (gananciaMensual?.parentElement?.querySelector("span")) gananciaMensual.parentElement.querySelector("span").textContent = "Ganancia mensual estimada";
+if (totalNegocios?.parentElement?.querySelector("span")) totalNegocios.parentElement.querySelector("span").textContent = "Negocios activos";
+if (totalSemanal?.parentElement?.querySelector("span")) totalSemanal.parentElement.querySelector("span").textContent = "Cobro semanal activo";
+if (totalCobrado?.parentElement) totalCobrado.parentElement.title = "Incluye cobros ya registrados de negocios pausados.";
+aplicarFiltrosNegocios();
